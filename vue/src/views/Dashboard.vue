@@ -47,7 +47,7 @@ onMounted(async () => {
   echarts.init(buildingChart.value).setOption({
     tooltip: {}, grid: { left: 40, right: 20, top: 30, bottom: 40 },
     xAxis: { type: 'category', data: building.map(i => i.buildingName) },
-    yAxis: { type: 'value' },
+    yAxis: { type: 'value' ,minInterval: 1, interval: 1, axisLabel: {formatter: '{value}'}},
     series: [{ type: 'bar', data: building.map(i => i.classroomCount), barWidth: 36, itemStyle: { borderRadius: [8,8,0,0] } }]
   })
   echarts.init(deviceChart.value).setOption({
