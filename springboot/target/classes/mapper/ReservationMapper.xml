@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.classroom.mapper.ReservationMapper">
+    <select id="selectById" resultType="com.example.classroom.entity.Reservation">
+        SELECT r.*, c.room_no, c.building_name
+        FROM classroom_reservation r
+        LEFT JOIN classroom c ON r.classroom_id = c.id
+        WHERE r.id = #{id}
+    </select>
+
+    <select id="selectList" resultType="com.example.classroom.entity.Reservation">
+        SELECT r.*, c.room_no, c.building_name
+        FROM classroom_reservation r
+        LEFT JOIN classroom c ON r.classroom_id = c.id
+        <where>
+            <if test="userId != null">AND r.user_id = #{userId}</if>
+            <if test="userRole != null and userRole != ''">AND r.user_role = #{userRole}</if>
+            <if test="classroomId != null">AND r.classroom_id = #{classroomId}</if>
+            <if test="status != null and status != ''">AND r.status = #{status}</if>
+            <if test="reserveDate != null">AND r.reserve_date = #{reserveDate}</if>
+        </where>
+        ORDER BY r.create_time DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO classroom_reservation(reservation_no, user_id, user_name, user_role, classroom_id,
+                                          reserve_date, weekday, start_section, end_section, purpose,
+                                          people_count, status, audit_opinion, create_time, update_time)
+        VALUES(#{reservationNo}, #{userId}, #{userName}, #{userRole}, #{classroomId},
+               #{reserveDate}, #{weekday}, #{startSection}, #{endSection}, #{purpose},
+               #{peopleCount}, #{status}, #{auditOpinion}, NOW(), NOW())
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE classroom_reservation
+        SET status = #{status}, audit_opinion = #{auditOpinion}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM classroom_reservation WHERE id = #{id}
+    </delete>
+
+    <select id="countApprovedConflict" resultType="int">
+        SELECT
+          (SELECT COUNT(*) FROM classroom_reservation
+           WHERE classroom_id = #{classroomId}
+             AND reserve_date = #{reserveDate}
+             AND status = '已通过'
+             AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection}))
+          +
+          (SELECT COUNT(*) FROM course_schedule
+           WHERE classroom_id = #{classroomId}
+             AND weekday = #{weekday}
+             AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection}))
+    </select>
+
+    <select id="countReservation" resultType="int">
+        SELECT COUNT(*) FROM classroom_reservation
+    </select>
+</mapper>

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.classroom.mapper.CourseScheduleMapper">
+    <select id="selectById" resultType="com.example.classroom.entity.CourseSchedule">
+        SELECT cs.*, c.room_no, c.building_name
+        FROM course_schedule cs
+        LEFT JOIN classroom c ON cs.classroom_id = c.id
+        WHERE cs.id = #{id}
+    </select>
+
+    <select id="selectList" resultType="com.example.classroom.entity.CourseSchedule">
+        SELECT cs.*, c.room_no, c.building_name
+        FROM course_schedule cs
+        LEFT JOIN classroom c ON cs.classroom_id = c.id
+        <where>
+            <if test="semester != null and semester != ''">AND cs.semester = #{semester}</if>
+            <if test="courseName != null and courseName != ''">AND cs.course_name LIKE CONCAT('%', #{courseName}, '%')</if>
+            <if test="teacherName != null and teacherName != ''">AND cs.teacher_name LIKE CONCAT('%', #{teacherName}, '%')</if>
+            <if test="classNo != null and classNo != ''">AND cs.class_no LIKE CONCAT('%', #{classNo}, '%')</if>
+            <if test="classroomId != null">AND cs.classroom_id = #{classroomId}</if>
+            <if test="weekday != null">AND cs.weekday = #{weekday}</if>
+            <if test="startSection != null and endSection != null">
+                AND NOT (cs.end_section &lt; #{startSection} OR cs.start_section &gt; #{endSection})
+            </if>
+        </where>
+        ORDER BY cs.weekday, cs.start_section, c.room_no
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO course_schedule(semester, course_no, course_name, teacher_name, class_no, classroom_id,
+                                    weekday, start_section, end_section, student_count, create_time, update_time)
+        VALUES(#{semester}, #{courseNo}, #{courseName}, #{teacherName}, #{classNo}, #{classroomId},
+               #{weekday}, #{startSection}, #{endSection}, #{studentCount}, NOW(), NOW())
+    </insert>
+
+    <update id="update">
+        UPDATE course_schedule
+        SET semester = #{semester}, course_no = #{courseNo}, course_name = #{courseName}, teacher_name = #{teacherName},
+            class_no = #{classNo}, classroom_id = #{classroomId}, weekday = #{weekday}, start_section = #{startSection},
+            end_section = #{endSection}, student_count = #{studentCount}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM course_schedule WHERE id = #{id}
+    </delete>
+
+    <select id="countClassroomConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule
+        WHERE classroom_id = #{classroomId}
+          AND semester = #{semester}
+          AND weekday = #{weekday}
+          AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection})
+          <if test="id != null">AND id != #{id}</if>
+    </select>
+
+    <select id="countTeacherConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule
+        WHERE teacher_name = #{teacherName}
+          AND semester = #{semester}
+          AND weekday = #{weekday}
+          AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection})
+          <if test="id != null">AND id != #{id}</if>
+    </select>
+
+    <select id="countClassConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule
+        WHERE class_no = #{classNo}
+          AND semester = #{semester}
+          AND weekday = #{weekday}
+          AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection})
+          <if test="id != null">AND id != #{id}</if>
+    </select>
+
+    <select id="selectOccupiedClassroomIds" resultType="long">
+        SELECT classroom_id FROM course_schedule
+        WHERE semester = #{semester}
+          AND weekday = #{weekday}
+          AND NOT (end_section &lt; #{startSection} OR start_section &gt; #{endSection})
+    </select>
+
+    <select id="selectTeacherCourses" resultType="com.example.classroom.entity.CourseSchedule">
+        SELECT cs.*, c.room_no, c.building_name
+        FROM course_schedule cs
+        LEFT JOIN classroom c ON cs.classroom_id = c.id
+        WHERE cs.teacher_name LIKE CONCAT('%', #{teacherName}, '%')
+        <if test="semester != null and semester != ''">AND cs.semester = #{semester}</if>
+        ORDER BY cs.weekday, cs.start_section
+    </select>
+
+    <select id="selectUtilization" resultType="com.example.classroom.vo.UtilizationVO">
+        SELECT
+          c.id AS classroomId,
+          c.room_no AS roomNo,
+          c.building_name AS buildingName,
+          c.capacity,
+          IFNULL(SUM(cs.end_section - cs.start_section + 1), 0) AS usedSections,
+          #{totalSections} AS totalSections,
+          ROUND(IFNULL(SUM(cs.end_section - cs.start_section + 1), 0) / #{totalSections} * 100, 2) AS utilizationRate
+        FROM classroom c
+        LEFT JOIN course_schedule cs ON c.id = cs.classroom_id
+          AND cs.semester = #{semester}
+        GROUP BY c.id, c.room_no, c.building_name, c.capacity
+        ORDER BY utilizationRate DESC
+    </select>
+
+    <select id="countCourse" resultType="int">
+        SELECT COUNT(*) FROM course_schedule
+    </select>
+</mapper>

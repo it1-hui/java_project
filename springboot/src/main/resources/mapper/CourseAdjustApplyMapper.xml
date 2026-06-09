@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.classroom.mapper.CourseAdjustApplyMapper">
+    <select id="selectById" resultType="com.example.classroom.entity.CourseAdjustApply">
+        SELECT a.*, cs.course_name, cs.class_no, oldc.room_no AS old_room_no, oldc.building_name AS old_building_name,
+               cs.weekday AS old_weekday, cs.start_section AS old_start_section, cs.end_section AS old_end_section,
+               newc.room_no AS new_room_no, newc.building_name AS new_building_name
+        FROM course_adjust_apply a
+        LEFT JOIN course_schedule cs ON a.schedule_id = cs.id
+        LEFT JOIN classroom oldc ON cs.classroom_id = oldc.id
+        LEFT JOIN classroom newc ON a.new_classroom_id = newc.id
+        WHERE a.id = #{id}
+    </select>
+
+    <select id="selectList" resultType="com.example.classroom.entity.CourseAdjustApply">
+        SELECT a.*, cs.course_name, cs.class_no, oldc.room_no AS old_room_no, oldc.building_name AS old_building_name,
+               cs.weekday AS old_weekday, cs.start_section AS old_start_section, cs.end_section AS old_end_section,
+               newc.room_no AS new_room_no, newc.building_name AS new_building_name
+        FROM course_adjust_apply a
+        LEFT JOIN course_schedule cs ON a.schedule_id = cs.id
+        LEFT JOIN classroom oldc ON cs.classroom_id = oldc.id
+        LEFT JOIN classroom newc ON a.new_classroom_id = newc.id
+        <where>
+            <if test="teacherName != null and teacherName != ''">AND a.teacher_name LIKE CONCAT('%', #{teacherName}, '%')</if>
+            <if test="status != null and status != ''">AND a.status = #{status}</if>
+        </where>
+        ORDER BY a.create_time DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO course_adjust_apply(schedule_id, teacher_name, new_classroom_id, new_weekday, new_start_section,
+                                        new_end_section, reason, status, audit_opinion, create_time, update_time)
+        VALUES(#{scheduleId}, #{teacherName}, #{newClassroomId}, #{newWeekday}, #{newStartSection},
+               #{newEndSection}, #{reason}, #{status}, #{auditOpinion}, NOW(), NOW())
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE course_adjust_apply SET status = #{status}, audit_opinion = #{auditOpinion}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="applyScheduleChange">
+        UPDATE course_schedule
+        SET classroom_id = #{newClassroomId}, weekday = #{newWeekday}, start_section = #{newStartSection},
+            end_section = #{newEndSection}, update_time = NOW()
+        WHERE id = #{scheduleId}
+    </update>
+
+    <select id="countNewClassroomConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule
+        WHERE classroom_id = #{newClassroomId}
+          AND weekday = #{newWeekday}
+          AND NOT (end_section &lt; #{newStartSection} OR start_section &gt; #{newEndSection})
+          AND id != #{scheduleId}
+    </select>
+
+    <select id="countNewTeacherConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule cs
+        WHERE cs.teacher_name = #{teacherName}
+          AND cs.weekday = #{newWeekday}
+          AND NOT (cs.end_section &lt; #{newStartSection} OR cs.start_section &gt; #{newEndSection})
+          AND cs.id != #{scheduleId}
+    </select>
+
+    <select id="countNewClassConflict" resultType="int">
+        SELECT COUNT(*) FROM course_schedule cs
+        JOIN course_schedule origin ON origin.id = #{scheduleId}
+        WHERE cs.class_no = origin.class_no
+          AND cs.weekday = #{newWeekday}
+          AND NOT (cs.end_section &lt; #{newStartSection} OR cs.start_section &gt; #{newEndSection})
+          AND cs.id != #{scheduleId}
+    </select>
+</mapper>

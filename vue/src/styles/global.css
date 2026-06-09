@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, "Microsoft YaHei", sans-serif; background: #f3f6fb; color: #303133; }
+.page-card { background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 10px 30px rgba(30, 64, 175, .06); }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.dialog-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.stat-card { position: relative; overflow: hidden; background: linear-gradient(135deg, #ffffff 0%, #f7fbff 100%); border: 1px solid #edf2ff; border-radius: 18px; padding: 20px; box-shadow: 0 12px 30px rgba(24, 76, 150, .06); }
+.stat-card::after { content: ''; position: absolute; width: 110px; height: 110px; border-radius: 50%; background: rgba(64, 158, 255, .08); right: -35px; top: -35px; }
+.stat-card .label { color: #7b8794; font-size: 14px; }
+.stat-card .value { margin-top: 8px; font-size: 30px; font-weight: 700; color: #1f2d3d; }
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.chart-box { height: 340px; }
+.table-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+@media (max-width: 1000px) { .stat-grid, .chart-grid { grid-template-columns: 1fr; } }

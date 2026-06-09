@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.classroom.mapper.ClassroomMapper">
+    <resultMap id="ClassroomMap" type="com.example.classroom.entity.Classroom">
+        <id property="id" column="id"/>
+        <result property="roomNo" column="room_no"/>
+        <result property="buildingName" column="building_name"/>
+        <result property="location" column="location"/>
+        <result property="floor" column="floor"/>
+        <result property="capacity" column="capacity"/>
+        <result property="orientation" column="orientation"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <association property="device" javaType="com.example.classroom.entity.ClassroomDevice">
+            <id property="id" column="device_id"/>
+            <result property="classroomId" column="device_classroom_id"/>
+            <result property="hasBlackboard" column="has_blackboard"/>
+            <result property="hasMultimedia" column="has_multimedia"/>
+            <result property="hasDeskChair" column="has_desk_chair"/>
+            <result property="hasProjector" column="has_projector"/>
+            <result property="hasAirConditioner" column="has_air_conditioner"/>
+            <result property="deviceDesc" column="device_desc"/>
+            <result property="status" column="device_status"/>
+        </association>
+    </resultMap>
+
+    <sql id="classroomSelect">
+        SELECT c.*, d.id AS device_id, d.classroom_id AS device_classroom_id,
+               d.has_blackboard, d.has_multimedia, d.has_desk_chair, d.has_projector,
+               d.has_air_conditioner, d.device_desc, d.status AS device_status
+        FROM classroom c
+        LEFT JOIN classroom_device d ON c.id = d.classroom_id
+    </sql>
+
+    <select id="selectById" resultMap="ClassroomMap">
+        <include refid="classroomSelect"/> WHERE c.id = #{id}
+    </select>
+
+    <select id="selectByRoomNo" resultMap="ClassroomMap">
+        <include refid="classroomSelect"/> WHERE c.room_no = #{roomNo} LIMIT 1
+    </select>
+
+    <select id="selectList" resultMap="ClassroomMap">
+        <include refid="classroomSelect"/>
+        <where>
+            <if test="roomNo != null and roomNo != ''">AND c.room_no LIKE CONCAT('%', #{roomNo}, '%')</if>
+            <if test="buildingName != null and buildingName != ''">AND c.building_name = #{buildingName}</if>
+            <if test="floor != null">AND c.floor = #{floor}</if>
+            <if test="minCapacity != null">AND c.capacity &gt;= #{minCapacity}</if>
+            <if test="maxCapacity != null">AND c.capacity &lt;= #{maxCapacity}</if>
+            <if test="status != null and status != ''">AND c.status = #{status}</if>
+            <if test="needBlackboard != null and needBlackboard">AND d.has_blackboard = 1</if>
+            <if test="needMultimedia != null and needMultimedia">AND d.has_multimedia = 1</if>
+            <if test="needProjector != null and needProjector">AND d.has_projector = 1</if>
+            <if test="needAirConditioner != null and needAirConditioner">AND d.has_air_conditioner = 1</if>
+        </where>
+        ORDER BY c.building_name, c.floor, c.room_no
+    </select>
+
+    <select id="selectSuggestCandidates" resultMap="ClassroomMap">
+        <include refid="classroomSelect"/>
+        WHERE c.status = '正常'
+          AND c.capacity &gt;= #{studentCount}
+        <if test="needBlackboard != null and needBlackboard">AND d.has_blackboard = 1</if>
+        <if test="needMultimedia != null and needMultimedia">AND d.has_multimedia = 1</if>
+        <if test="needProjector != null and needProjector">AND d.has_projector = 1</if>
+        <if test="needAirConditioner != null and needAirConditioner">AND d.has_air_conditioner = 1</if>
+        ORDER BY c.capacity ASC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO classroom(room_no, building_name, location, floor, capacity, orientation, status, remark, create_time, update_time)
+        VALUES(#{roomNo}, #{buildingName}, #{location}, #{floor}, #{capacity}, #{orientation}, #{status}, #{remark}, NOW(), NOW())
+    </insert>
+
+    <update id="update">
+        UPDATE classroom
+        SET room_no = #{roomNo}, building_name = #{buildingName}, location = #{location}, floor = #{floor},
+            capacity = #{capacity}, orientation = #{orientation}, status = #{status}, remark = #{remark}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM classroom WHERE id = #{id}
+    </delete>
+
+    <select id="selectDeviceByClassroomId" resultType="com.example.classroom.entity.ClassroomDevice">
+        SELECT * FROM classroom_device WHERE classroom_id = #{classroomId} LIMIT 1
+    </select>
+
+    <insert id="insertDevice" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO classroom_device(classroom_id, has_blackboard, has_multimedia, has_desk_chair, has_projector,
+                                     has_air_conditioner, device_desc, status)
+        VALUES(#{classroomId}, #{hasBlackboard}, #{hasMultimedia}, #{hasDeskChair}, #{hasProjector},
+               #{hasAirConditioner}, #{deviceDesc}, #{status})
+    </insert>
+
+    <update id="updateDevice">
+        UPDATE classroom_device
+        SET has_blackboard = #{hasBlackboard}, has_multimedia = #{hasMultimedia}, has_desk_chair = #{hasDeskChair},
+            has_projector = #{hasProjector}, has_air_conditioner = #{hasAirConditioner},
+            device_desc = #{deviceDesc}, status = #{status}
+        WHERE classroom_id = #{classroomId}
+    </update>
+
+    <select id="selectOverview" resultType="com.example.classroom.vo.StatisticsOverviewVO">
+        SELECT
+          COUNT(*) AS totalClassroom,
+          SUM(CASE WHEN status = '正常' THEN 1 ELSE 0 END) AS availableClassroom,
+          SUM(CASE WHEN status = '维修' THEN 1 ELSE 0 END) AS repairClassroom,
+          SUM(CASE WHEN status = '停用' THEN 1 ELSE 0 END) AS disabledClassroom,
+          IFNULL(SUM(capacity), 0) AS totalSeat,
+          ROUND(IFNULL(AVG(capacity), 0), 2) AS avgSeat
+        FROM classroom
+    </select>
+
+    <select id="selectBuildingStatistics" resultType="com.example.classroom.vo.BuildingStatisticsVO">
+        SELECT building_name AS buildingName, COUNT(*) AS classroomCount, IFNULL(SUM(capacity), 0) AS totalCapacity
+        FROM classroom
+        GROUP BY building_name
+        ORDER BY classroomCount DESC
+    </select>
+
+    <select id="selectDeviceStatistics" resultType="com.example.classroom.vo.DeviceStatisticsVO">
+        SELECT
+          SUM(CASE WHEN has_blackboard = 1 THEN 1 ELSE 0 END) AS blackboardCount,
+          SUM(CASE WHEN has_multimedia = 1 THEN 1 ELSE 0 END) AS multimediaCount,
+          SUM(CASE WHEN has_desk_chair = 1 THEN 1 ELSE 0 END) AS deskChairCount,
+          SUM(CASE WHEN has_projector = 1 THEN 1 ELSE 0 END) AS projectorCount,
+          SUM(CASE WHEN has_air_conditioner = 1 THEN 1 ELSE 0 END) AS airConditionerCount
+        FROM classroom_device
+    </select>
+</mapper>
