@@ -2,7 +2,7 @@
 
 ## 技术栈
 
-- Spring Boot 2.7.18
+- Spring Boot 3.2.
 - MyBatis XML
 - MySQL 8
 - HikariCP 数据库连接池
